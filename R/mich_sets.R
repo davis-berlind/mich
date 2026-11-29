@@ -109,7 +109,7 @@ mich_sets <- function(probs, alpha = 0.95, detect = FALSE) {
     if (detected[l] || !detect) {
       size_dex <- size_dex + 1
       order_l <- order(probs[, size_dex], decreasing = TRUE)
-      set <- order_l[seq_len(set_sizes[size_dex])]
+      set <- sort(order_l[seq_len(set_sizes[size_dex])])
       if (detected[l]) {
         cp <- c(cp, which.max(probs[1:T, size_dex]))
       } else {

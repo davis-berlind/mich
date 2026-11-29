@@ -267,7 +267,7 @@ component_merge <- function(
 }
 
 multi_component_merge <- function(
-  fit, lambda, mean_weights, merge_prob, merge_dist, drop
+  fit, lambda, mean_weights, merge_prob, merge_dist, drop, fit_intercept
 ) {
   T <- nrow(fit$QTr)
   d <- ncol(fit$QTr)
@@ -281,7 +281,7 @@ multi_component_merge <- function(
     pi_bar_l <- sapply(1:L, function(l) post_params[[l]][["pi_bar"]])
 
     # compute pairwise merge probabilities excluding pi_bar_l[T+1,]
-    merge_prob_mat <- t(pi_bar_l[1:T,]) %*% pi_bar_l[1:T,]
+    merge_prob_mat <- t(pi_bar_l[1:T, ,drop=FALSE]) %*% pi_bar_l[1:T,,drop=FALSE]
     diag(merge_prob_mat) <- 0
 
     # change point distances
@@ -290,39 +290,52 @@ multi_component_merge <- function(
     diag(dist_mat) <- Inf
 
     # merge components with pairwise merge probabilities > merge_prob
-    while (length(post_params) > 1 & any(merge_prob_mat > merge_prob | dist_mat <= merge_dist)) {
+    while ((length(post_params) > 1 & any(merge_prob_mat > merge_prob | dist_mat <= merge_dist)) |
+           any(cp - 1 < merge_dist) |
+           any(abs(T - cp) < merge_dist)) {
       # identify components with largest pairwise merge probabilities
-      if (any(dist_mat <= merge_dist)) {
+      if (any(cp - 1 < merge_dist) | any(abs(T - cp) < merge_dist)) {
+        merge_dex <- c(which.min(cp), which.min(cp))
+      } else if (any(dist_mat <= merge_dist)) {
         merge_dex <- which(dist_mat == min(dist_mat), arr.ind=TRUE)[1,]
       } else {
         merge_dex <- which(merge_prob_mat == max(merge_prob_mat), arr.ind=TRUE)[1,]
       }
-      if (pi_bar_l[T+1, merge_dex[2]] > pi_bar_l[T+1, merge_dex[1]]) {
+
+      if (pi_bar_l[T+1, merge_dex[2]] < pi_bar_l[T+1, merge_dex[1]]) {
         merge_dex <- merge_dex[2:1]
       }
       if (!drop) merges[merge_dex[2]] <- TRUE # track which components merged
 
       # store merged mean parameters
-      post_params[[merge_dex[1]]][["QTb_bar"]] <- post_params[[merge_dex[1]]][["QTb_bar"]] + post_params[[merge_dex[2]]][["QTb_bar"]]
-      # reset merged mean parameters
+      if (merge_dex[1] != merge_dex[2]) {
+        cp[merge_dex[2]] <- cp[merge_dex[1]]
+        post_params[[merge_dex[1]]][["QTb_bar"]] <- post_params[[merge_dex[1]]][["QTb_bar"]] + post_params[[merge_dex[2]]][["QTb_bar"]]
+
+        post_params[[merge_dex[1]]][["muTLmu_bar"]] <- muTLmu_bar_fn(
+          post_params[[merge_dex[1]]][["QTb_bar"]],
+          post_params[[merge_dex[1]]][["pi_bar"]],
+          lambda,
+          mean_weights
+        )
+
+        post_params[[merge_dex[1]]][["QTmu_bar"]] <- multi_mu_bar_fn(
+          post_params[[merge_dex[1]]][["QTb_bar"]],
+          post_params[[merge_dex[1]]][["pi_bar"]]
+        )
+      } else {
+        cp[merge_dex[2]] <- Inf
+        if (fit_intercept & any(cp - 1 < merge_dist)) {
+          fit$mu_0 <- fit$mu_0 + post_params[[merge_dex[1]]][["QTmu_bar"]][1,] %*% t(fit$Q)
+        }
+      }
+
       post_params[[merge_dex[2]]][["QTb_bar"]] <- matrix(0.0, nrow = T+1,ncol = d)
       post_params[[merge_dex[2]]][["pi_bar"]] <- c(rep(0.0,T), 1.0)
-
-      post_params[[merge_dex[1]]][["QTmu_bar"]] <- multi_mu_bar_fn(
-        post_params[[merge_dex[1]]][["QTb_bar"]],
-        post_params[[merge_dex[1]]][["pi_bar"]]
-      )
 
       post_params[[merge_dex[2]]][["QTmu_bar"]] <- multi_mu_bar_fn(
         post_params[[merge_dex[2]]][["QTb_bar"]],
         post_params[[merge_dex[2]]][["pi_bar"]]
-      )
-
-      post_params[[merge_dex[1]]][["muTLmu_bar"]] <- muTLmu_bar_fn(
-        post_params[[merge_dex[1]]][["QTb_bar"]],
-        post_params[[merge_dex[1]]][["pi_bar"]],
-        lambda,
-        mean_weights
       )
 
       post_params[[merge_dex[2]]][["muTLmu_bar"]] <- muTLmu_bar_fn(
@@ -334,6 +347,7 @@ multi_component_merge <- function(
 
       # drop merged component
       if (drop) {
+        cp <- cp[-merge_dex[2]]
         post_params[merge_dex[2]] <- NULL
         pi_bar_l <- pi_bar_l[,-merge_dex[2]]
         merge_prob_mat <- merge_prob_mat[-merge_dex[2], -merge_dex[2]]

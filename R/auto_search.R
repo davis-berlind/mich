@@ -86,21 +86,20 @@ multi_auto_search <- function(
         if (merge_dist == 0 | L <= 1) break
 
         fit_new <- multi_component_merge(
-          fit_new, lambda, mean_weights, merge_prob, merge_dist, drop = FALSE
+          fit_new, lambda, mean_weights, merge_prob, merge_dist, drop = FALSE, fit_intercept
         )
 
         merge_dist <- merge_dist - 1
-
-        L <- fit_new$L
+        mu_0 <- fit$mu_0
         post_params <- fit_new$post_params
+        merged <- fit_new$merged
+
         prob_order <- order(
           sapply(1:L, function(l) post_params[[l]][["pi_bar"]][T+1]),
           decreasing = TRUE
         )
         post_params <- post_params[prob_order]
         log_pi_l <- log_pi_l[, prob_order, drop = FALSE]
-
-        merged <- fit_new$merged
       }
 
       # test if model improved or restart ####
@@ -162,12 +161,13 @@ multi_auto_search <- function(
             if (merge_dist == 0 | L <= 1) break
 
             fit_merge <- multi_component_merge(
-              fit_merge, lambda, mean_weights, merge_prob, merge_dist, drop = TRUE
+              fit_merge, lambda, mean_weights, merge_prob, merge_dist, drop = TRUE, fit_intercept
             )
 
             merge_dist <- merge_dist - 1
 
             L <- fit_merge$L
+            mu_0 <- fit$mu_0
             post_params <- fit_merge$post_params
             prob_order <- order(
               sapply(1:L, function(l) post_params[[l]][["pi_bar"]][T+1]),
