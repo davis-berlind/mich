@@ -118,7 +118,7 @@ mich_matrix <- function(
 
   #### fit model and merge components ####
   merged <- FALSE # flag indicating components have been merged
-  merge_dist <- ceiling(log(T) / 2)
+  merge_dist <- ceiling(log(T))
   while (!merged) {
     fit <- mich_matrix_cpp(
       y, mu_0, lambda, log_lambda, Q,
