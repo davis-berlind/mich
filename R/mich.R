@@ -189,7 +189,7 @@ mich <- function(
     J_max = Inf, L_max = Inf, K_max = Inf,
     alpha = 0.95, null_prob = 1-alpha,
     prior = c('var.weighted', 'weighted', 'independent'),
-    log_omega = NULL, pi_l=NULL, pi_k=NULL, pi_j=NULL,
+    log_omega = -7, pi_l=NULL, pi_k=NULL, pi_j=NULL,
     tol = 1e-5, merge_prob = NULL,
     max_iter = 1e4, verbose = FALSE, reverse = FALSE,
     restart = FALSE, increment = 1
@@ -362,9 +362,9 @@ mich <- function(
     }
 
     # determine omega_l
-    if (is.null(log_omega)) {
-      log_omega_l <- log_omega_mean_fdr(alpha, N = 1000, T, prior, log_pi_l[,1], lambda)
-    }
+    # if (is.null(log_omega)) {
+    #   log_omega_l <- log_omega_mean_fdr(alpha, N = 1000, T, prior, log_pi_l[,1], lambda)
+    # }
 
     # fit model
     if (!reverse) {

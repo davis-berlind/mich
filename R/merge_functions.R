@@ -290,9 +290,9 @@ multi_component_merge <- function(
     diag(dist_mat) <- Inf
 
     # merge components with pairwise merge probabilities > merge_prob
-    while ((length(post_params) > 1 & any(merge_prob_mat > merge_prob | dist_mat <= merge_dist)) |
-           any(cp - 1 < merge_dist) |
-           any(abs(T - cp) < merge_dist)) {
+    while (length(post_params) > 1 &
+           (any(merge_prob_mat > merge_prob | dist_mat <= merge_dist) |
+            any(cp - 1 < merge_dist | abs(T - cp) < merge_dist))) {
       # identify components with largest pairwise merge probabilities
       if (any(cp - 1 < merge_dist) | any(abs(T - cp) < merge_dist)) {
         merge_dex <- c(which.min(cp), which.min(cp))
